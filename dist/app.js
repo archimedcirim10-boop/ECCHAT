@@ -13,12 +13,13 @@ let db;
 try { db=JSON.parse(localStorage.getItem(key)) || structuredClone(initial); } catch { db=structuredClone(initial); }
 let role='school', page='home', verify=null, extraction='', scan='', currentFile=null, search='', familyResult=null, pendingResult='';
 let toastTimer;
-const navs={home:['◫','Tableau de bord'],verify:['✓','Vérifier un bulletin'],students:['♙','Registre des élèves'],imports:['⇧','Importer un palmarès'],issue:['▤','Bulletins'],publish:['◉','Proclamation'],audit:['◷','Journal d’activité'],family:['◎','Consulter un résultat']};
+const navs={home:['space_dashboard','Tableau de bord'],verify:['fact_check','Vérifier un bulletin'],students:['groups','Registre des élèves'],imports:['upload_file','Importer un palmarès'],issue:['description','Bulletins'],publish:['campaign','Proclamation'],audit:['history','Journal d’activité'],family:['school','Consulter un résultat']};
 const rolePages={school:['home','verify','students','imports','issue','publish'],admin:['home','verify','students','publish','audit'],family:['family']};
 const actor=()=>role==='admin'?'Inspection / PROVED':schools[0];
 const student=id=>db.students.find(s=>s.id===id);
 const normalize=s=>String(s).normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim();
 const options=(items,selected)=>items.map(x=>'<option'+(x===selected?' selected':'')+'>'+esc(x)+'</option>').join('');
+const icon=name=>'<span class="icon" aria-hidden="true">'+name+'</span>';
 const tag=(s,t='')=>'<span class="tag '+t+'">'+esc(s)+'</span>';
 const button=(label,action,cls='secondary')=>'<button type="button" class="'+cls+'" data-act="'+action+'">'+label+'</button>';
 const heading=(title,description)=>'<h1>'+title+'</h1><p class="sub">'+description+'</p>';
@@ -35,19 +36,52 @@ function go(next){if(rolePages[role].includes(next)){page=next;render();window.s
 function modal(html){$('#dialog-body').innerHTML=html;$('#dialog').showModal();}
 function home(){
  const admin=role==='admin';
- const stats=[['Écoles dans le réseau',schools.length],['Élèves inscrits',db.students.length],['Bulletins enregistrés',db.records.filter(r=>r.number).length],['Signalements ouverts',db.flags.filter(f=>!f.closed).length]];
- return '<div class="row">'+tag('Année scolaire 2026–2027')+'</div><section class="hero"><h1>ECCHAT Antifraud System</h1><p>La plateforme des écoles catholiques de la RDC pour centraliser les dossiers scolaires, vérifier les bulletins entre établissements et proclamer les résultats avec un journal des décisions.</p>'+button('Vérifier un bulletin','nav:verify','primary')+'</section><div class="tiles">'+stats.map(([label,n])=>'<div class="tile"><span>'+label+'</span><strong>'+n+'</strong></div>').join('')+'</div><div class="grid"><section class="card"><h2>Scénarios de démonstration</h2><p class="muted">Comparez les informations présentées avec le registre officiel.</p><div class="sample"><div><strong>Aline Kasongo</strong><small>BL-25041 · Institut Saint-Marc</small></div>'+button('Bulletin conforme','sample:ok','link-button')+'</div><div class="sample"><div><strong>Daniel Ilunga</strong><small>BL-25042 · Complexe scolaire Sainte-Claire</small></div>'+button('Bulletin contesté','sample:bad','link-button')+'</div></section><section class="card"><h2>Activité récente</h2>'+events(db.events.slice(0,3))+(admin?button('Ouvrir le journal','nav:audit'):'')+'</section></div>';
+ const stats=[
+  ['domain','Écoles dans le réseau',schools.length],
+  ['groups','Élèves inscrits',db.students.length],
+  ['description','Bulletins enregistrés',db.records.filter(r=>r.number).length],
+  ['flag','Signalements ouverts',db.flags.filter(f=>!f.closed).length]
+ ];
+ const examples=[
+  ['verified','good','Aline Kasongo','BL-25041 · Institut Saint-Marc','Bulletin conforme','sample:ok'],
+  ['flag','warn','Daniel Ilunga','BL-25042 · Complexe scolaire Sainte-Claire','Bulletin contesté','sample:bad']
+ ];
+ return `<section class="hero">
+  <div class="hero-copy">
+   <span class="hero-year">${icon('calendar_month')} Année scolaire 2026–2027</span>
+   <h1>ECCHAT Antifraud System</h1>
+   <p>Les écoles catholiques de la RDC peuvent vérifier les bulletins, tenir les dossiers scolaires et publier les résultats depuis une même plateforme.</p>
+   ${button(icon('fact_check')+' Vérifier un bulletin','nav:verify','primary')}
+  </div>
+ </section>
+ <div class="tiles">${stats.map(([symbol,label,count])=>`<div class="tile">
+  <span class="metric-icon">${icon(symbol)}</span><div><strong>${count}</strong><span>${label}</span></div>
+ </div>`).join('')}</div>
+ <div class="grid dashboard-grid">
+  <section class="card">
+   <div class="section-head"><h2>Vérification des bulletins</h2><p class="muted">Deux dossiers fictifs pour essayer la vérification.</p></div>
+   ${examples.map(([symbol,tone,name,reference,label,action])=>`<div class="sample">
+    <div class="sample-identity"><span class="sample-icon ${tone}">${icon(symbol)}</span><div><strong>${name}</strong><small>${reference}</small></div></div>
+    ${button(label,action,'secondary')}
+   </div>`).join('')}
+  </section>
+  <section class="card">
+   <div class="section-head"><h2>Activité récente</h2></div>
+   ${events(db.events.slice(0,3))}
+   ${admin?button('Ouvrir le journal','nav:audit'):''}
+  </section>
+ </div>`;
 }
 function verifyView(){
  return heading('Vérifier un bulletin','Consultez les dossiers officiels du réseau en lecture seule.')+'<div class="grid"><section class="card"><form class="form" id="verification"><div class="fields"><label>N° de bulletin<input name="number" required placeholder="BL-25042" value="'+esc(verify?.number)+'"></label><label>ID élève (si disponible)<input name="id" placeholder="EC-1002" value="'+esc(verify?.id)+'"></label><label>Décision sur le bulletin<select name="claim">'+options(['Choisir…','Promu','Non promu'],verify?.claim)+'</select></label></div><div class="row"><button class="primary">Vérifier le bulletin</button>'+button('Essayer BL-25042','sample:bad')+'</div></form></section><section class="card" aria-live="polite">'+verificationResult()+'</section></div>';
 }
 function verificationResult(){
- if(!verify)return '<h2>Résultat de la vérification</h2><p class="muted">Saisissez les références du bulletin pour retrouver le dossier de l’établissement émetteur.</p>';
+ if(!verify)return '<div class="empty-result"><span class="metric-icon">'+icon('fact_check')+'</span><h2>Résultat de la vérification</h2><p class="muted">Saisissez les références du bulletin pour retrouver le dossier de l’établissement émetteur.</p></div>';
  const r=db.records.find(r=>normalize(r.number)===normalize(verify.number)&&r.status==='Publié');
  if(!r)return '<h2>Bulletin introuvable</h2><p>Vérifiez le numéro ou contactez l’établissement émetteur pour confirmer le dossier.</p>';
  const mismatch=(verify.id&&normalize(verify.id)!==normalize(r.id))||(verify.claim!=='Choisir…'&&r.decision!==verify.claim);
  const found=db.flags.some(f=>f.number===r.number&&!f.closed);
- return '<h2>'+esc(student(r.id)?.name)+'</h2>'+tag(mismatch?'Écart détecté':verify.claim==='Choisir…'?'Dossier retrouvé':'Conforme',mismatch?'bad':verify.claim==='Choisir…'?'':'good')+'<dl><dt>Établissement émetteur</dt><dd>'+esc(r.school)+'</dd><dt>Bulletin et élève</dt><dd>'+esc(r.number)+' · '+esc(r.id)+'</dd><dt>Année et classe</dt><dd>'+esc(r.year)+' · '+esc(r.grade)+'</dd><dt>Décision officielle</dt><dd><strong>'+esc(r.decision)+'</strong></dd><dt>Décision présentée</dt><dd>'+esc(verify.claim==='Choisir…'?'Non renseignée':verify.claim)+'</dd>'+(verify.id&&normalize(verify.id)!==normalize(r.id)?'<dt>ID présenté</dt><dd>'+esc(verify.id)+'</dd>':'')+'</dl><div class="row">'+(mismatch&&!found?button('Signaler à l’Inspection','report','primary'):'')+(found?tag('Signalement ouvert','warn'):'')+button('Consulter le bulletin','doc:'+r.number)+'</div>';
+ return '<div class="verification-banner '+(mismatch?'bad':verify.claim==='Choisir…'?'':'good')+'"><span class="result-icon">'+icon(mismatch?'flag':'fact_check')+'</span><div><h2>'+esc(student(r.id)?.name)+'</h2>'+tag(mismatch?'Écart détecté':verify.claim==='Choisir…'?'Dossier retrouvé':'Conforme',mismatch?'bad':verify.claim==='Choisir…'?'':'good')+'</div></div><dl><dt>Établissement émetteur</dt><dd>'+esc(r.school)+'</dd><dt>Bulletin et élève</dt><dd>'+esc(r.number)+' · '+esc(r.id)+'</dd><dt>Année et classe</dt><dd>'+esc(r.year)+' · '+esc(r.grade)+'</dd><dt>Décision officielle</dt><dd><strong>'+esc(r.decision)+'</strong></dd><dt>Décision présentée</dt><dd>'+esc(verify.claim==='Choisir…'?'Non renseignée':verify.claim)+'</dd>'+(verify.id&&normalize(verify.id)!==normalize(r.id)?'<dt>ID présenté</dt><dd>'+esc(verify.id)+'</dd>':'')+'</dl><div class="row">'+(mismatch&&!found?button('Signaler à l’Inspection','report','primary'):'')+(found?tag('Signalement ouvert','warn'):'')+button('Consulter le bulletin','doc:'+r.number)+'</div>';
 }
 function studentsView(){
  const rows=db.students.filter(s=>normalize([s.id,s.name,s.school].join(' ')).includes(normalize(search)));
@@ -76,7 +110,7 @@ function familyView(){
 }
 const views={home,verify:verifyView,students:studentsView,imports:importsView,issue:issueView,publish:publishView,audit:auditView,family:familyView};
 function render(){
- $('#nav').innerHTML=rolePages[role].map(p=>'<button data-act="nav:'+p+'" '+(page===p?'class="active" aria-current="page"':'')+'><span class="nav-icon" aria-hidden="true">'+navs[p][0]+'</span>'+navs[p][1]+'</button>').join('');
+ $('#nav').innerHTML=rolePages[role].map(p=>'<button data-act="nav:'+p+'" '+(page===p?'class="active" aria-current="page"':'')+'>'+icon(navs[p][0])+''+navs[p][1]+'</button>').join('');
  $('#crumb').textContent=navs[page][1];$('#view').innerHTML=views[page]();
 }
 function nextId(){return 'EC-'+(Math.max(1000,...db.students.map(s=>Number(s.id.slice(3))))+1);}
